@@ -1,0 +1,2 @@
+INSERT INTO orders (user_id,created_at,status) SELECT ((g-1)%10000)+1,NOW()-((g%365)||' days')::interval,CASE WHEN g%10=0 THEN 'Cancelled' WHEN g%3=0 THEN 'Processing' ELSE 'Completed' END FROM generate_series(1,50000) g;
+INSERT INTO order_items (order_id,product_id,quantity,unit_price) SELECT o.id,((o.id+i)%5000)+1,((o.id+i)%5)+1,ROUND((10+(((o.id+i)%5000)+1)*0.17)::numeric,2) FROM orders o CROSS JOIN generate_series(1,3) i;

@@ -1,0 +1,195 @@
+services:
+  monolith-postgres:
+    image: postgres:16
+    container_name: monolith-postgres
+    environment:
+      POSTGRES_DB: monolith_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command: postgres -c max_connections=200
+    ports:
+      - "5432:5432"
+    volumes:
+      - monolith_postgres_data:/var/lib/postgresql/data
+      - ./database/monolith:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d monolith_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  users-postgres:
+    image: postgres:16
+    container_name: users-postgres
+    environment:
+      POSTGRES_DB: users_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command: postgres -c max_connections=120
+    ports:
+      - "5433:5432"
+    volumes:
+      - users_postgres_data:/var/lib/postgresql/data
+      - ./database/users:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d users_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  products-postgres:
+    image: postgres:16
+    container_name: products-postgres
+    environment:
+      POSTGRES_DB: products_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command: postgres -c max_connections=120
+    ports:
+      - "5434:5432"
+    volumes:
+      - products_postgres_data:/var/lib/postgresql/data
+      - ./database/products:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d products_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  orders-postgres:
+    image: postgres:16
+    container_name: orders-postgres
+    environment:
+      POSTGRES_DB: orders_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command: postgres -c max_connections=120
+    ports:
+      - "5435:5432"
+    volumes:
+      - orders_postgres_data:/var/lib/postgresql/data
+      - ./database/orders:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  payments-postgres:
+    image: postgres:16
+    container_name: payments-postgres
+    environment:
+      POSTGRES_DB: payments_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command: postgres -c max_connections=120
+    ports:
+      - "5436:5432"
+    volumes:
+      - payments_postgres_data:/var/lib/postgresql/data
+      - ./database/payments:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payments_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app-monolithic-api:
+    build:
+      context: .
+      dockerfile: AppMonolithic.Api/Dockerfile
+    container_name: app-monolithic-api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=monolith-postgres;Port=5432;Database=monolith_db;Username=postgres;Password=postgres;Maximum Pool Size=80
+    ports:
+      - "5000:8080"
+    depends_on:
+      monolith-postgres:
+        condition: service_healthy
+
+  users-api:
+    build:
+      context: .
+      dockerfile: Users.Api/Dockerfile
+    container_name: users-api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=users-postgres;Port=5432;Database=users_db;Username=postgres;Password=postgres;Maximum Pool Size=80
+    ports:
+      - "5001:8080"
+    depends_on:
+      users-postgres:
+        condition: service_healthy
+
+  products-api:
+    build:
+      context: .
+      dockerfile: Products.Api/Dockerfile
+    container_name: products-api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=products-postgres;Port=5432;Database=products_db;Username=postgres;Password=postgres;Maximum Pool Size=80
+    ports:
+      - "5002:8080"
+    depends_on:
+      products-postgres:
+        condition: service_healthy
+
+  orders-api:
+    build:
+      context: .
+      dockerfile: Orders.Api/Dockerfile
+    container_name: orders-api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=orders-postgres;Port=5432;Database=orders_db;Username=postgres;Password=postgres;Maximum Pool Size=80
+    ports:
+      - "5003:8080"
+    depends_on:
+      orders-postgres:
+        condition: service_healthy
+
+  payments-api:
+    build:
+      context: .
+      dockerfile: Payments.Api/Dockerfile
+    container_name: payments-api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=payments-postgres;Port=5432;Database=payments_db;Username=postgres;Password=postgres;Maximum Pool Size=80
+    ports:
+      - "5004:8080"
+    depends_on:
+      payments-postgres:
+        condition: service_healthy
+
+  reports-api:
+    build:
+      context: .
+      dockerfile: Reports.Api/Dockerfile
+    container_name: reports-api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      Services__UsersApi: http://users-api:8080
+      Services__ProductsApi: http://products-api:8080
+      Services__OrdersApi: http://orders-api:8080
+      Services__PaymentsApi: http://payments-api:8080
+    ports:
+      - "5005:8080"
+    depends_on:
+      users-api:
+        condition: service_started
+      products-api:
+        condition: service_started
+      orders-api:
+        condition: service_started
+      payments-api:
+        condition: service_started
+
+volumes:
+  monolith_postgres_data:
+  users_postgres_data:
+  products_postgres_data:
+  orders_postgres_data:
+  payments_postgres_data:

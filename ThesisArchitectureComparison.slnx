@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="AppMonolithic.Api/AppMonolithic.Api.csproj" />
+  <Project Path="Users.Api/Users.Api.csproj" />
+  <Project Path="Products.Api/Products.Api.csproj" />
+  <Project Path="Orders.Api/Orders.Api.csproj" />
+  <Project Path="Payments.Api/Payments.Api.csproj" />
+  <Project Path="Reports.Api/Reports.Api.csproj" />
+  <Project Path="Z_Shared/Z_Shared.csproj" />
+  <Project Path="Z_PerformanceTester/Z_PerformanceTester.csproj" />
+</Solution>
