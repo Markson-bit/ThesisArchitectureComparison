@@ -8,10 +8,21 @@ namespace AppMonolithic.Api.Repositories;
 
 public class MonolithicRepository(ThesisDbContext dbContext) : IMonolithicRepository
 {
-    public async Task<IReadOnlyList<AppUser>> GetUsersAsync(int take) => await dbContext.Users.AsNoTracking().Include(x => x.Addresses).OrderBy(x => x.Id).Take(take).AsSplitQuery().ToListAsync();
-    public async Task<IReadOnlyList<Product>> GetProductsAsync(int take) => await dbContext.Products.AsNoTracking().Include(x => x.Category).OrderBy(x => x.Id).Take(take).ToListAsync();
-    public async Task<IReadOnlyList<Order>> GetOrdersAsync(int take) => await dbContext.Orders.AsNoTracking().Include(x => x.Items).OrderBy(x => x.Id).Take(take).ToListAsync();
-    public async Task<IReadOnlyList<Order>> GetOrderDetailsAsync(int take) => await dbContext.Orders
+    public async Task<IReadOnlyList<AppUser>> GetUsersAsync(int take)
+    {
+        return await dbContext.Users.AsNoTracking().Include(x => x.Addresses).OrderBy(x => x.Id).Take(take).AsSplitQuery().ToListAsync();
+    }
+    public async Task<IReadOnlyList<Product>> GetProductsAsync(int take)
+    {
+        return await dbContext.Products.AsNoTracking().Include(x => x.Category).OrderBy(x => x.Id).Take(take).ToListAsync();
+    }
+    public async Task<IReadOnlyList<Order>> GetOrdersAsync(int take) 
+    { 
+        return await dbContext.Orders.AsNoTracking().Include(x => x.Items).OrderBy(x => x.Id).Take(take).ToListAsync();
+    } 
+    public async Task<IReadOnlyList<Order>> GetOrderDetailsAsync(int take)
+    {
+        return await dbContext.Orders
         .AsNoTracking()
         .Include(x => x.User)
         .Include(x => x.Items)
@@ -24,6 +35,7 @@ public class MonolithicRepository(ThesisDbContext dbContext) : IMonolithicReposi
         .Take(take)
         .AsSplitQuery()
         .ToListAsync();
+    }
 
     public async Task<IReadOnlyList<Payment>> GetPaymentsAsync(int take) => await dbContext.Payments.AsNoTracking().Include(x => x.PaymentMethod).OrderBy(x => x.Id).Take(take).ToListAsync();
 

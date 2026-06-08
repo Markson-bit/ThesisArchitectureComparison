@@ -1,0 +1,7 @@
+architecture,scenario,total_requests,requested_concurrency,effective_concurrency,concurrency_mode,average_ms,min_ms,max_ms,p95_ms,total_elapsed_ms
+Monolith,UsersData,500,1,1,per_system,52.6,32,134,82,26577
+Microservices,UsersData,500,1,1,per_system,60.2,41,184,90,30365
+Monolith,AllDataCombined,500,1,1,per_system,58.15,44,127,75,29339
+Microservices,AllDataParallelHttp,500,1,1,per_system,40.04,30,102,61,20284
+Monolith,IndependentServicesParallel,500,1,1,per_system,39.54,29,115,55,20029
+Microservices,IndependentServicesParallel,500,1,1,per_system,34.89,24,87,51,17705

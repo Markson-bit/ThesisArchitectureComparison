@@ -6,7 +6,13 @@ namespace Orders.Api.Controllers;
 public class OrdersController(IOrderService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetOrders([FromQuery] int take = Z_Shared.Consts.Take) => Ok(await service.GetOrdersAsync(take));
+    public async Task<IActionResult> GetOrders([FromQuery] int take = Z_Shared.Consts.Take)
+    {
+        return Ok(await service.GetOrdersAsync(take));
+    }
     [HttpGet("details")]
-    public async Task<IActionResult> GetDetails([FromQuery] int take = Z_Shared.Consts.Take) => Ok(await service.GetOrderDetailsAsync(take));
+    public async Task<IActionResult> GetDetails([FromQuery] int take = Z_Shared.Consts.Take)
+    {
+        return Ok(await service.GetOrderDetailsAsync(take));
+    }
 }

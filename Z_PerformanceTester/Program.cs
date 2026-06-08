@@ -4,7 +4,8 @@ using System.Globalization;
 
 var totalRequests = args.Length > 0 && int.TryParse(args[0], out var parsedRequests) ? parsedRequests : 50;
 var concurrency = args.Length > 1 && int.TryParse(args[1], out var parsedConcurrency) ? parsedConcurrency : 1;
-var outputPath = args.Length > 2 ? args[2] : args.Length > 1 && !int.TryParse(args[1], out _) ? args[1] : "performance-results.csv";
+var concurrencyPerSystem = args.Length > 2 && bool.TryParse(args[2], out var parsedConcurrencyMode) && parsedConcurrencyMode;
+var outputPath = args.Length > 3 ? args[3] : "performance-results.csv";
 
 if (totalRequests <= 0)
 {
@@ -21,14 +22,8 @@ var scenarios = new List<TestScenario>
     new("Monolith", "UsersData", "http://localhost:5000/api/users?take=5000"),
     new("Microservices", "UsersData", "http://localhost:5001/api/users?take=5000"),
 
-    //new("Monolith", "OrdersData", "http://localhost:5000/api/orders?take=10000"),
-    //new("Microservices", "OrdersData", "http://localhost:5003/api/orders?take=10000"),
-
     new("Monolith", "AllDataCombined", "http://localhost:5000/api/dashboard?take=1000"),
     new("Microservices", "AllDataParallelHttp", "http://localhost:5005/api/reports/dashboard-http?take=1000"),
-
-    //new("Monolith", "SalesSummary", "http://localhost:5000/api/reports/sales?take=100"),
-    //new("Microservices", "SalesSummaryParallelHttp", "http://localhost:5005/api/reports/sales-http?take=5000")
 };
 
 using var httpClient = new HttpClient
@@ -38,7 +33,10 @@ using var httpClient = new HttpClient
 
 var results = new List<TestResult>();
 
-Console.WriteLine($"Starting performance tests. Total requests per scenario: {totalRequests}. Concurrency: {concurrency}");
+Console.WriteLine($"Starting performance tests.");
+Console.WriteLine($"Total requests per scenario: {totalRequests}");
+Console.WriteLine($"Concurrency: {concurrency}");
+Console.WriteLine($"Concurrency mode: {(concurrencyPerSystem ? "per system" : "per service/database")}");
 
 foreach (var scenario in scenarios)
 {
@@ -46,78 +44,82 @@ foreach (var scenario in scenarios)
 
     await ExecuteRequestAsync(httpClient, scenario.Url);
 
+    var effectiveConcurrency = concurrency;
+
     var (measurements, totalElapsed) = await ExecuteScenarioAsync(
         httpClient,
         scenario.Url,
         totalRequests,
-        concurrency);
+        effectiveConcurrency);
 
     results.Add(CreateResult(
         scenario.Architecture,
         scenario.Name,
         totalRequests,
         concurrency,
+        effectiveConcurrency,
+        concurrencyPerSystem,
         measurements,
         totalElapsed));
 }
 
+var monolithParallelUrls = new[]
+{
+    "http://localhost:5000/api/users?take=1000",
+    "http://localhost:5000/api/orders?take=1000",
+    "http://localhost:5000/api/payments?take=1000"
+};
+
+var microservicesParallelUrls = new[]
+{
+    "http://localhost:5001/api/users?take=1000",
+    "http://localhost:5003/api/orders?take=1000",
+    "http://localhost:5004/api/payments?take=1000"
+};
+
 Console.WriteLine("Testing Monolith / IndependentServicesParallel");
 
-await ExecuteParallelWarmupAsync(
-    httpClient,
-    new[]
-    {
-        "http://localhost:5000/api/users?take=1000",
-        "http://localhost:5000/api/orders?take=1000",
-        "http://localhost:5000/api/payments?take=1000"
-    });
+await ExecuteParallelWarmupAsync(httpClient, monolithParallelUrls);
+
+var monolithParallelEffectiveConcurrency = concurrency;
 
 var (monolithParallelMeasurements, monolithParallelTotalElapsed) = await ExecuteParallelScenarioAsync(
     httpClient,
-    new[]
-    {
-        "http://localhost:5000/api/users?take=1000",
-        "http://localhost:5000/api/orders?take=1000",
-        "http://localhost:5000/api/payments?take=1000"
-    },
+    monolithParallelUrls,
     totalRequests,
-    concurrency);
+    monolithParallelEffectiveConcurrency);
 
 results.Add(CreateResult(
     "Monolith",
     "IndependentServicesParallel",
     totalRequests,
     concurrency,
+    monolithParallelEffectiveConcurrency,
+    concurrencyPerSystem,
     monolithParallelMeasurements,
     monolithParallelTotalElapsed));
 
 Console.WriteLine("Testing Microservices / IndependentServicesParallel");
 
-await ExecuteParallelWarmupAsync(
-    httpClient,
-    new[]
-    {
-        "http://localhost:5001/api/users?take=1000",
-        "http://localhost:5003/api/orders?take=1000",
-        "http://localhost:5004/api/payments?take=1000"
-    });
+await ExecuteParallelWarmupAsync(httpClient, microservicesParallelUrls);
+
+var microservicesParallelEffectiveConcurrency = concurrencyPerSystem
+    ? Math.Max(1, concurrency / microservicesParallelUrls.Length)
+    : concurrency;
 
 var (microservicesParallelMeasurements, microservicesParallelTotalElapsed) = await ExecuteParallelScenarioAsync(
     httpClient,
-    new[]
-    {
-        "http://localhost:5001/api/users?take=1000",
-        "http://localhost:5003/api/orders?take=1000",
-        "http://localhost:5004/api/payments?take=1000"
-    },
+    microservicesParallelUrls,
     totalRequests,
-    concurrency);
+    microservicesParallelEffectiveConcurrency);
 
 results.Add(CreateResult(
     "Microservices",
     "IndependentServicesParallel",
     totalRequests,
     concurrency,
+    microservicesParallelEffectiveConcurrency,
+    concurrencyPerSystem,
     microservicesParallelMeasurements,
     microservicesParallelTotalElapsed));
 
@@ -263,7 +265,9 @@ static TestResult CreateResult(
     string architecture,
     string scenario,
     int totalRequests,
-    int concurrency,
+    int requestedConcurrency,
+    int effectiveConcurrency,
+    bool concurrencyPerSystem,
     List<long> measurements,
     long totalElapsed)
 {
@@ -274,7 +278,9 @@ static TestResult CreateResult(
         architecture,
         scenario,
         totalRequests,
-        concurrency,
+        requestedConcurrency,
+        effectiveConcurrency,
+        concurrencyPerSystem ? "per_system" : "per_service",
         Math.Round(measurements.Average(), 2),
         measurements.Min(),
         measurements.Max(),
@@ -304,14 +310,16 @@ static async Task WriteCsvAsync(string path, IEnumerable<TestResult> results)
 {
     var lines = new List<string>
     {
-        "architecture,scenario,total_requests,concurrency,average_ms,min_ms,max_ms,p95_ms,total_elapsed_ms"
+        "architecture,scenario,total_requests,requested_concurrency,effective_concurrency,concurrency_mode,average_ms,min_ms,max_ms,p95_ms,total_elapsed_ms"
     };
 
     lines.AddRange(results.Select(x => string.Join(',',
         x.Architecture,
         x.Scenario,
         x.TotalRequests.ToString(CultureInfo.InvariantCulture),
-        x.Concurrency.ToString(CultureInfo.InvariantCulture),
+        x.RequestedConcurrency.ToString(CultureInfo.InvariantCulture),
+        x.EffectiveConcurrency.ToString(CultureInfo.InvariantCulture),
+        x.ConcurrencyMode,
         x.AverageMs.ToString(CultureInfo.InvariantCulture),
         x.MinMs.ToString(CultureInfo.InvariantCulture),
         x.MaxMs.ToString(CultureInfo.InvariantCulture),
@@ -327,7 +335,9 @@ public record TestResult(
     string Architecture,
     string Scenario,
     int TotalRequests,
-    int Concurrency,
+    int RequestedConcurrency,
+    int EffectiveConcurrency,
+    string ConcurrencyMode,
     double AverageMs,
     long MinMs,
     long MaxMs,
